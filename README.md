@@ -2,7 +2,7 @@
 
 A healthcare web app where patients can book doctors, chat with an AI health assistant, join video consultations and manage reminders, with separate dashboards for patients and doctors.
 
-**Live demo:** https://saniya3-cpu.github.io/docpulse/
+**Live demo:** https://saniya3-cpu.github.io/DocPulse/
 
 ## Features
 
