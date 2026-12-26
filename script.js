@@ -132,7 +132,7 @@ function callMsg(){const i=$('#ci');if(!i.value.trim())return;$('#cm').insertAdj
 setInterval(()=>{if(S.call&&$('#tm')){S.call.t++;$('#tm').textContent=String(S.call.t/60|0).padStart(2,'0')+':'+String(S.call.t%60).padStart(2,'0')}},1000);
 let chat=[{r:'b',t:'Hi, I’m your DocPulse assistant. Tell me your symptoms and I’ll suggest the right specialist. I can’t diagnose, and for emergencies you should call your local emergency number.'}];
 const RULES=[[/chest|heart|palpit|breath/,'Cardiologist','Chest or heart symptoms should be checked soon. If the pain is severe or sudden, seek emergency care right away.'],[/skin|rash|acne|itch|hair/,'Dermatologist','Skin concerns are best assessed visually, so a video visit works well.'],[/bone|joint|knee|back|fracture|sprain/,'Orthopaedic','Rest the area and avoid heavy strain until you’re seen.'],[/child|baby|kid|infant/,'Pediatrician','A pediatrician can guide you on children’s symptoms.'],[/fever|cold|cough|headache|stomach|throat|tired|flu/,'General physician','Stay hydrated and rest. A general physician can examine you and advise next steps.']];
-V.assistant=()=>`<div class="page-h"><div><h2>AI health assistant</h2><p>Ask about symptoms, medicines or which doctor to see.</p></div><button class="chip ${S.speak?'on':''}" onclick="toggleSpeak()">🔊 Voice replies ${S.speak?'on':'off'}</button></div>
+V.assistant=()=>`<div class="page-h"><div><h2>AI health assistant</h2><p>Ask about symptoms, medicines or which doctor to see.</p></div><div class="row"><button class="chip ${S.oko?'on':''}" id="ost" onclick="checkOllama()">${S.ost||'🔌 Check Ollama'}</button><button class="chip ${S.speak?'on':''}" onclick="toggleSpeak()">🔊 Voice replies ${S.speak?'on':'off'}</button></div></div>
 <div class="card chat"><div class="msgs" id="msgs">${chat.map(m=>`<div class="m ${m.r}">${esc(m.t)}</div>${m.book?`<button class="btn sm" style="align-self:flex-start" onclick="S.book.spec='${m.book}';location.hash='book'">Book a ${m.book.toLowerCase()}</button>`:''}`).join('')}</div>
 <div class="row" style="margin:10px 0">${['I have a fever and cough','Skin rash on my arm','Knee pain after running'].map(q=>`<button class="chip" onclick="ask('${q}')">${q}</button>`).join('')}</div>
 <div class="row" style="flex-wrap:nowrap"><input id="ai" style="flex:1;min-width:0" placeholder="Describe how you feel" onkeydown="if(event.key==='Enter')ask()"><button class="btn micb" id="mic" onclick="listen()" aria-label="Speak your question">🎤</button><button class="btn" onclick="ask()">Send</button></div></div>`;
@@ -141,7 +141,10 @@ V.assistant=()=>`<div class="page-h"><div><h2>AI health assistant</h2><p>Ask abo
    2. Keep Ollama running (http://localhost:11434)
    3. If the browser blocks the request, start Ollama with OLLAMA_ORIGINS="*"
    Without Ollama, the assistant falls back to simple built-in replies. */
-const OLLAMA={url:'http://localhost:11434/api/chat',model:'qwen3:4b'};
+const OLLAMA={hosts:['http://127.0.0.1:11434','http://localhost:11434'],model:'qwen3:4b'};
+async function oFetch(path,opt){let err;for(const h of OLLAMA.hosts){try{return await fetch(h+path,opt)}catch(e){err=e}}throw err}
+async function checkOllama(){const set=(t,ok)=>{S.ost=t;S.oko=ok;const el=$('#ost');if(el){el.textContent=t;el.classList.toggle('on',ok)}};set('⏳ Checking Ollama…',false);
+try{const r=await oFetch('/api/tags');if(!r.ok)throw new Error(r.status);const d=await r.json(),ok=(d.models||[]).some(m=>m.name===OLLAMA.model||/^qwen3:4b/.test(m.name));set(ok?'✅ Ollama connected · qwen3:4b ready':'⚠️ Ollama connected, but qwen3:4b is missing. Run: ollama pull qwen3:4b',ok)}catch(e){set('❌ Ollama not reachable. Tap to retry',false)}}
 const SYS="You are DocPulse's friendly health assistant. Reply in under 80 words. You do not diagnose. Suggest exactly one specialist from this list: General physician, Cardiologist, Dermatologist, Orthopaedic, Pediatrician. For chest pain, trouble breathing or other emergencies, tell the user to call their local emergency number now. /no_think";
 async function ask(q){
 const i=$('#ai');q=q||(i&&i.value.trim());if(!q)return;
@@ -149,7 +152,7 @@ const hist=chat.slice(1).map(m=>({role:m.r==='u'?'user':'assistant',content:m.t}
 chat.push({r:'u',t:q});chat.push({r:'b',t:'Thinking…'});const idx=chat.length-1;render();
 let reply,spec;
 try{
-const r=await fetch(OLLAMA.url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:OLLAMA.model,stream:false,think:false,messages:[{role:'system',content:SYS},...hist]})});
+const r=await oFetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:OLLAMA.model,stream:false,think:false,messages:[{role:'system',content:SYS},...hist]})});
 if(!r.ok)throw new Error('Ollama returned '+r.status);
 reply=((await r.json()).message.content||'').replace(/<think>[\s\S]*?<\/think>/g,'').trim();
 if(!reply)throw new Error('Empty reply');
@@ -187,5 +190,5 @@ const u=S.notes.filter(n=>!n.read).length;$('#nb').textContent=u;$('#nb').style.
 const keep=document.activeElement&&document.activeElement.id,val=keep&&document.activeElement.value;
 $('#app').innerHTML=V[v]();if(keep&&$('#'+keep)){$('#'+keep).value=val;$('#'+keep).focus()}
 const m=$('#msgs');if(m)m.scrollTop=m.scrollHeight}
-const _render=render;render=function(){_render();$('#lg').value=S.lang;$('.fab').style.display=S.role==='doctor'?'none':'';$('#ft').innerHTML=footHtml();autoSpeak();if(S.lang!=='en')trAll();reveal()};
+const _render=render;render=function(){_render();$('#lg').value=S.lang;$('.fab').style.display=S.role==='doctor'?'none':'';$('#ft').innerHTML=footHtml();autoSpeak();if(view()==='assistant'&&!S.chk){S.chk=1;checkOllama()}if(S.lang!=='en')trAll();reveal()};
 addEventListener('hashchange',()=>{render();scrollTo(0,0)});render();setTimeout(()=>$('#ld').classList.add('off'),1400);
