@@ -156,7 +156,7 @@ if(!reply)throw new Error('Empty reply');
 }catch(e){
 const f=RULES.find(x=>x[0].test(q.toLowerCase()));
 reply=f?'This sounds like a case for a '+f[1].toLowerCase()+'. '+f[2]:'Thanks for sharing. A general physician can review this with you.';
-if(/^(localhost|127\.0\.0\.1|)$/.test(location.hostname))reply+='\n\n(Ollama is not reachable, so this is a basic reply. Start Ollama and run: ollama pull qwen3:4b)';
+reply+='\n\n(Basic reply. Ollama problem: '+(/404/.test(e.message)?'model qwen3:4b not found. Run: ollama pull qwen3:4b':/403/.test(e.message)?'blocked by OLLAMA_ORIGINS. Set it to * and restart Ollama':e.name==='TypeError'?'cannot connect. Start Ollama, set OLLAMA_ORIGINS=* and allow local network access in the browser':e.message)+')';
 spec=f?f[1]:'General physician';
 }
 spec=spec||[...new Set(DOCS.map(d=>d.s))].find(n=>reply.toLowerCase().includes(n.toLowerCase()));
