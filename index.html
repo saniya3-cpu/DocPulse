@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>DocPulse – Smart Virtual Care Gateway</title>
+<meta name="claude:search" content="DocPulse, the Smart Virtual Care Gateway, is a healthcare web app where patients book doctor appointments, chat with an AI health assistant, join video consultations, and manage reminders and notifications. Doctors get their own dashboard with a patient queue. Indigo and coral design; resembles telehealth apps like Practo.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%234F46E5'/%3E%3Cpath d='M32 16v32M16 32h32' stroke='white' stroke-width='8' stroke-linecap='round'/%3E%3C/svg%3E"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700;800&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><div class="bar">
+<a class="logo" href="#home"><i>+</i>DocPulse</a>
+<nav id="nav"></nav>
+<button class="locp" id="lp" onclick="location.hash='book'" aria-label="Change location"></button><div class="role" role="group" aria-label="Switch view"><button id="rp" onclick="setRole('patient')">Patient</button><button id="rd" onclick="setRole('doctor')">Doctor</button></div>
+<select class="lang" id="lg" aria-label="Language" onchange="setLang(this.value)"><option value="en">English</option><option value="kn">ಕನ್ನಡ</option><option value="hi">हिन्दी</option></select><button class="bell" onclick="toggleTheme()" aria-label="Switch light or dark theme">🌓</button><button class="bell" onclick="location.hash='notifications'" aria-label="Notifications">🔔<b id="nb"></b></button>
+</div></header>
+<div id="ld"><svg class="ecg" viewBox="0 0 600 80" width="260"><path d="M0 40H120L140 40L155 10L175 70L190 40H300L320 40L335 18L355 64L370 40H600"/></svg><b>DocPulse</b><span>Smart Virtual Care Gateway</span></div><main id="app"></main><footer id="ft"></footer><button class="fab2 micb" onclick="listen()" aria-label="Voice assistant: speak a command or question">🎤</button><button class="fab" onclick="location.hash='assistant'" aria-label="Ask the AI assistant">✨ Ask AI</button>
+<script src="script.js"></script>
+</body>
+</html>
