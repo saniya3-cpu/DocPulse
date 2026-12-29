@@ -93,7 +93,7 @@ function setTour(i){S.tour=i;$$('#tt .chip').forEach((c,k)=>c.classList.toggle('
 const LANG={en:'en-IN',kn:'kn-IN',hi:'hi-IN'};let REC=null;
 const CMDS=[[/my appointments|appointments/,'appointments','Opening your appointments'],[/book/,'book','Opening appointment booking'],[/reminder/,'reminders','Opening reminders'],[/notification/,'notifications','Opening notifications'],[/video|call/,'video','Opening video consultation'],[/dashboard/,'dashboard','Opening your dashboard'],[/about|team/,'about','Opening about us'],[/home/,'home','Going to the home page']];
 function speak(t){if(!('speechSynthesis' in window))return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(String(t).split('\n\n(')[0]);u.lang=LANG[S.lang];speechSynthesis.speak(u)}
-function autoSpeak(){if(!S.speak||view()!=='assistant')return;const l=chat[chat.length-1];if(l&&l.r==='b'&&l.t!=='Thinking…'&&chat.length!==S.sp){S.sp=chat.length;speak(l.t)}}
+function autoSpeak(){if(!S.speak||view()!=='assistant')return;const l=chat[chat.length-1];if(l&&l.r==='b'&&l.t!=='Thinking…'&&!l.stream&&chat.length!==S.sp){S.sp=chat.length;speak(l.t)}}
 function toggleSpeak(){S.speak=!S.speak;S.sp=chat.length;if(S.speak)speak('Voice replies are on.');else if('speechSynthesis' in window)speechSynthesis.cancel();render()}
 function voiceIn(t){const l=t.toLowerCase();if(l.split(/\s+/).length<8){const c=CMDS.find(x=>x[0].test(l));if(c){toast('🎤 '+t);speak(c[2]);if(location.hash==='#'+c[1])render();else location.hash=c[1];return}}
 S.speak=true;S.sp=chat.length;if(view()!=='assistant')location.hash='assistant';ask(t)}
@@ -144,12 +144,12 @@ V.assistant=()=>`<div class="page-h"><div><h2>AI health assistant</h2><p>Ask abo
 /* Public address of your Ollama (Cloudflare Tunnel), for example 'https://ai.yourdomain.com'. Leave '' to use Ollama on this computer only. */
 const AI_BASE='';
 /* Address of your Gemini proxy (Cloudflare Worker), for example 'https://docpulse-ai.yourname.workers.dev'. Leave '' to skip Gemini. */
-const AI_PROXY='http://docpulse-ai.saniyapinjare3.workers.dev';
-const OLLAMA={hosts:[...(AI_BASE?[AI_BASE]:[]),'http://127.0.0.1:11434','http://localhost:11434'],model:'qwen3:4b'};
+const AI_PROXY='';
+const OLLAMA={hosts:[...(AI_BASE?[AI_BASE]:[]),'http://127.0.0.1:11434','http://localhost:11434'],model:'qwen3:4b',wait:60000,idle:120000};
 async function oFetch(path,opt){let err;for(const h of OLLAMA.hosts){try{return await fetch(h+path,opt)}catch(e){err=e}}throw err}
 async function checkOllama(){const set=(t,ok)=>{S.ost=t;S.oko=ok;const el=$('#ost');if(el){el.textContent=t;el.classList.toggle('on',ok)}};set('⏳ Checking Ollama…',false);
-if(AI_PROXY){try{const r=await fetch(AI_PROXY);if(r.ok){set('✅ Gemini AI ready',true);return}}catch(e){}}
-try{const r=await oFetch('/api/tags');if(!r.ok)throw new Error(r.status);const d=await r.json(),ok=(d.models||[]).some(m=>m.name===OLLAMA.model||/^qwen3:4b/.test(m.name));set(ok?'✅ Ollama connected · qwen3:4b ready':'⚠️ Ollama connected, but qwen3:4b is missing. Run: ollama pull qwen3:4b',ok)}catch(e){set('❌ Ollama not reachable. Tap to retry',false)}}
+let G='';if(AI_PROXY){try{const r=await fetch(AI_PROXY);if(r.ok){set('✅ Gemini AI ready',true);return}G=' · Gemini off: Worker answered '+r.status}catch(e){G=' · Gemini off: cannot reach the Worker address'}}else G=' · Gemini off: no Worker address in script.js';
+try{const r=await oFetch('/api/tags');if(!r.ok)throw new Error(r.status);const d=await r.json(),ok=(d.models||[]).some(m=>m.name===OLLAMA.model||/^qwen3:4b/.test(m.name));set(ok?'✅ Ollama connected · qwen3:4b ready'+G:'⚠️ Ollama connected, but qwen3:4b is missing. Run: ollama pull qwen3:4b'+G,ok)}catch(e){set('❌ Ollama not reachable. Tap to retry'+G,false)}}
 const SYS="You are DocPulse's friendly health assistant. Reply in under 80 words. You do not diagnose. Suggest exactly one specialist from this list: General physician, Cardiologist, Dermatologist, Orthopaedic, Pediatrician. For chest pain, trouble breathing or other emergencies, tell the user to call their local emergency number now. /no_think";
 async function ask(q){
 const i=$('#ai');q=q||(i&&i.value.trim());if(!q)return;
@@ -158,14 +158,20 @@ chat.push({r:'u',t:q});chat.push({r:'b',t:'Thinking…'});const idx=chat.length-
 let reply,spec,note='';
 if(AI_PROXY){try{const r=await fetch(AI_PROXY,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:hist})}),d=await r.json();if(!r.ok||!d.reply)throw new Error(d.error||('status '+r.status));reply=d.reply.trim()}catch(e){note='Gemini problem: '+e.message+'. '}}
 if(!reply){try{
-const r=await oFetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:OLLAMA.model,stream:false,think:false,messages:[{role:'system',content:SYS},...hist]})});
+const ac=new AbortController();let tm=setTimeout(()=>ac.abort(),OLLAMA.wait);
+const r=await oFetch('/api/chat',{method:'POST',signal:ac.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({model:OLLAMA.model,stream:true,think:false,keep_alive:'30m',options:{num_predict:250,temperature:0.4},messages:[{role:'system',content:SYS},...hist]})});
 if(!r.ok)throw new Error('Ollama returned '+r.status);
-reply=((await r.json()).message.content||'').replace(/<think>[\s\S]*?<\/think>/g,'').trim();
-if(!reply)throw new Error('Empty reply');
+const rd=r.body.getReader(),dec=new TextDecoder();let buf='',acc='',shown=false;
+for(;;){const {done,value}=await rd.read();if(done)break;clearTimeout(tm);tm=setTimeout(()=>ac.abort(),OLLAMA.idle);buf+=dec.decode(value,{stream:true});let k;
+while((k=buf.indexOf('\n'))>-1){const ln=buf.slice(0,k).trim();buf=buf.slice(k+1);if(!ln)continue;try{const j=JSON.parse(ln);acc+=(j.message&&j.message.content)||''}catch(_){}}
+const part=acc.replace(/<think>[\s\S]*?(<\/think>|$)/g,'').trim();
+if(part){chat[idx].t=part;chat[idx].stream=true;if(!shown){shown=true;render()}else{const bs=$$('#msgs .m.b');if(bs.length)bs[bs.length-1].textContent=part}}}
+clearTimeout(tm);
+reply=acc.replace(/<think>[\s\S]*?<\/think>/g,'').trim();if(!reply)throw new Error('Empty reply');
 }catch(e){
 const f=RULES.find(x=>x[0].test(q.toLowerCase()));
 reply=f?'This sounds like a case for a '+f[1].toLowerCase()+'. '+f[2]:'Thanks for sharing. A general physician can review this with you.';
-reply+='\n\n(Basic reply. '+note+'Ollama problem: '+(/404/.test(e.message)?'model qwen3:4b not found. Run: ollama pull qwen3:4b':/403/.test(e.message)?'blocked by OLLAMA_ORIGINS. Set it to * and restart Ollama':e.name==='TypeError'?'cannot connect. Start Ollama, set OLLAMA_ORIGINS=* and allow local network access in the browser':e.message)+')';
+reply+='\n\n(Basic reply. '+note+'Ollama problem: '+(/404/.test(e.message)?'model qwen3:4b not found. Run: ollama pull qwen3:4b':/403/.test(e.message)?'blocked by OLLAMA_ORIGINS. Set it to * and restart Ollama':e.name==='AbortError'?'no reply in time. The model may still be loading or your computer is slow. Test in a terminal: ollama run qwen3:4b hi':e.name==='TypeError'?'cannot connect. Start Ollama, set OLLAMA_ORIGINS=* and allow local network access in the browser':e.message)+')';
 spec=f?f[1]:'General physician';
 }}
 spec=spec||[...new Set(DOCS.map(d=>d.s))].find(n=>reply.toLowerCase().includes(n.toLowerCase()));
