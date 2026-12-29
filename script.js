@@ -144,7 +144,7 @@ V.assistant=()=>`<div class="page-h"><div><h2>AI health assistant</h2><p>Ask abo
 /* Public address of your Ollama (Cloudflare Tunnel), for example 'https://ai.yourdomain.com'. Leave '' to use Ollama on this computer only. */
 const AI_BASE='';
 /* Address of your Gemini proxy (Cloudflare Worker), for example 'https://docpulse-ai.yourname.workers.dev'. Leave '' to skip Gemini. */
-const AI_PROXY='';
+const AI_PROXY='http://docpulse-ai.saniyapinjare3.workers.dev';
 const OLLAMA={hosts:[...(AI_BASE?[AI_BASE]:[]),'http://127.0.0.1:11434','http://localhost:11434'],model:'qwen3:4b',wait:60000,idle:120000};
 async function oFetch(path,opt){let err;for(const h of OLLAMA.hosts){try{return await fetch(h+path,opt)}catch(e){err=e}}throw err}
 async function checkOllama(){const set=(t,ok)=>{S.ost=t;S.oko=ok;const el=$('#ost');if(el){el.textContent=t;el.classList.toggle('on',ok)}};set('⏳ Checking Ollama…',false);
