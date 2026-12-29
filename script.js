@@ -141,17 +141,23 @@ V.assistant=()=>`<div class="page-h"><div><h2>AI health assistant</h2><p>Ask abo
    2. Keep Ollama running (http://localhost:11434)
    3. If the browser blocks the request, start Ollama with OLLAMA_ORIGINS="*"
    Without Ollama, the assistant falls back to simple built-in replies. */
-const OLLAMA={hosts:['http://127.0.0.1:11434','http://localhost:11434'],model:'qwen3:4b'};
+/* Public address of your Ollama (Cloudflare Tunnel), for example 'https://ai.yourdomain.com'. Leave '' to use Ollama on this computer only. */
+const AI_BASE='';
+/* Address of your Gemini proxy (Cloudflare Worker), for example 'https://docpulse-ai.yourname.workers.dev'. Leave '' to skip Gemini. */
+const AI_PROXY='http://docpulse-ai.saniyapinjare3.workers.dev';
+const OLLAMA={hosts:[...(AI_BASE?[AI_BASE]:[]),'http://127.0.0.1:11434','http://localhost:11434'],model:'qwen3:4b'};
 async function oFetch(path,opt){let err;for(const h of OLLAMA.hosts){try{return await fetch(h+path,opt)}catch(e){err=e}}throw err}
 async function checkOllama(){const set=(t,ok)=>{S.ost=t;S.oko=ok;const el=$('#ost');if(el){el.textContent=t;el.classList.toggle('on',ok)}};set('⏳ Checking Ollama…',false);
+if(AI_PROXY){try{const r=await fetch(AI_PROXY);if(r.ok){set('✅ Gemini AI ready',true);return}}catch(e){}}
 try{const r=await oFetch('/api/tags');if(!r.ok)throw new Error(r.status);const d=await r.json(),ok=(d.models||[]).some(m=>m.name===OLLAMA.model||/^qwen3:4b/.test(m.name));set(ok?'✅ Ollama connected · qwen3:4b ready':'⚠️ Ollama connected, but qwen3:4b is missing. Run: ollama pull qwen3:4b',ok)}catch(e){set('❌ Ollama not reachable. Tap to retry',false)}}
 const SYS="You are DocPulse's friendly health assistant. Reply in under 80 words. You do not diagnose. Suggest exactly one specialist from this list: General physician, Cardiologist, Dermatologist, Orthopaedic, Pediatrician. For chest pain, trouble breathing or other emergencies, tell the user to call their local emergency number now. /no_think";
 async function ask(q){
 const i=$('#ai');q=q||(i&&i.value.trim());if(!q)return;
-const hist=chat.slice(1).map(m=>({role:m.r==='u'?'user':'assistant',content:m.t})).slice(-8);hist.push({role:'user',content:q});
+const hist=chat.slice(1).map(m=>({role:m.r==='u'?'user':'assistant',content:m.t.split('\n\n(')[0]})).slice(-8);hist.push({role:'user',content:q});
 chat.push({r:'u',t:q});chat.push({r:'b',t:'Thinking…'});const idx=chat.length-1;render();
-let reply,spec;
-try{
+let reply,spec,note='';
+if(AI_PROXY){try{const r=await fetch(AI_PROXY,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:hist})}),d=await r.json();if(!r.ok||!d.reply)throw new Error(d.error||('status '+r.status));reply=d.reply.trim()}catch(e){note='Gemini problem: '+e.message+'. '}}
+if(!reply){try{
 const r=await oFetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:OLLAMA.model,stream:false,think:false,messages:[{role:'system',content:SYS},...hist]})});
 if(!r.ok)throw new Error('Ollama returned '+r.status);
 reply=((await r.json()).message.content||'').replace(/<think>[\s\S]*?<\/think>/g,'').trim();
@@ -159,9 +165,9 @@ if(!reply)throw new Error('Empty reply');
 }catch(e){
 const f=RULES.find(x=>x[0].test(q.toLowerCase()));
 reply=f?'This sounds like a case for a '+f[1].toLowerCase()+'. '+f[2]:'Thanks for sharing. A general physician can review this with you.';
-reply+='\n\n(Basic reply. Ollama problem: '+(/404/.test(e.message)?'model qwen3:4b not found. Run: ollama pull qwen3:4b':/403/.test(e.message)?'blocked by OLLAMA_ORIGINS. Set it to * and restart Ollama':e.name==='TypeError'?'cannot connect. Start Ollama, set OLLAMA_ORIGINS=* and allow local network access in the browser':e.message)+')';
+reply+='\n\n(Basic reply. '+note+'Ollama problem: '+(/404/.test(e.message)?'model qwen3:4b not found. Run: ollama pull qwen3:4b':/403/.test(e.message)?'blocked by OLLAMA_ORIGINS. Set it to * and restart Ollama':e.name==='TypeError'?'cannot connect. Start Ollama, set OLLAMA_ORIGINS=* and allow local network access in the browser':e.message)+')';
 spec=f?f[1]:'General physician';
-}
+}}
 spec=spec||[...new Set(DOCS.map(d=>d.s))].find(n=>reply.toLowerCase().includes(n.toLowerCase()));
 chat[idx]={r:'b',t:reply,book:spec};render();
 const m=$('#msgs');if(m)m.scrollTop=m.scrollHeight}
